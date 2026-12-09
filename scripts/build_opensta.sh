@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build OpenSTA (with CUDD) into $PREFIX. Used by CI; the revisions are the
 # ones the results in this repo were produced with.
-#   Ubuntu 24.04 packages: cmake g++ tcl-dev tcl swig bison flex libeigen3-dev zlib1g-dev
+#   Ubuntu 24.04 packages: cmake g++ tcl-dev tcl swig bison flex libfl-dev libeigen3-dev zlib1g-dev
 set -euo pipefail
 PREFIX=${PREFIX:-$HOME/opensta}
 CUDD_REV=d47718fedea39fa2ef7d4907432b92b032a8ff72
