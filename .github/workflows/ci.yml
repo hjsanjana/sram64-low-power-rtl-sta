@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 env:
-  DEPTH: 64          # words; the committed results use 256
-  CYCLES: 300        # measured cycles per power workload
+  DEPTH: 256         # words (256 x 64 bit = 16 Kbit)
+  CYCLES: 1000       # measured cycles per power workload
   # sky130_fd_sc_hd typical corner liberty, as shipped in OpenROAD-flow-scripts
   LIB_URL: https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
   LIB_SHA256: ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9
