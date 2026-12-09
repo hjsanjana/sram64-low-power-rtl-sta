@@ -1,0 +1,85 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DEPTH: 64          # words; the committed results use 256
+  CYCLES: 300        # measured cycles per power workload
+  # sky130_fd_sc_hd typical corner liberty, as shipped in OpenROAD-flow-scripts
+  LIB_URL: https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/sky130hd/lib/sky130_fd_sc_hd__tt_025C_1v80.lib
+  LIB_SHA256: ec0e1067a35c8bf20b11e58d1e8ac53326067e4dac84a125cc1b917a3518d0d9
+
+jobs:
+  flow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends cmake g++ tcl-dev tcl swig bison flex \
+            libeigen3-dev zlib1g-dev autoconf automake libtool python3-matplotlib
+          yosys -V; iverilog -V | head -1; verilator --version
+
+      - name: Liberty
+        run: |
+          mkdir -p pdk
+          curl -fL --retry 3 -o pdk/sky130_fd_sc_hd__tt_025C_1v80.lib "$LIB_URL"
+          echo "$LIB_SHA256  pdk/sky130_fd_sc_hd__tt_025C_1v80.lib" | sha256sum -c -
+
+      - name: Cache OpenSTA
+        id: sta
+        uses: actions/cache@v4
+        with:
+          path: ~/opensta
+          key: opensta-${{ hashFiles('scripts/build_opensta.sh') }}
+      - name: Build OpenSTA
+        if: steps.sta.outputs.cache-hit != 'true'
+        run: ./scripts/build_opensta.sh
+      - name: Add OpenSTA to PATH
+        run: echo "$HOME/opensta/bin" >> "$GITHUB_PATH"
+
+      - name: Lint (Verilator, all architectures)
+        run: |
+          for a in 0 1 2; do
+            verilator --lint-only -Wall -Wno-DECLFILENAME rtl/*.v --top-module sram64 -GARCH=$a
+          done
+
+      - name: RTL regression (Verilator and Icarus, all architectures)
+        run: |
+          AW=$(python3 -c "print($DEPTH.bit_length() - 1)")
+          for a in 0 1 2; do
+            verilator --binary --timing -j 2 -Wno-fatal -Wno-DECLFILENAME -GARCH=$a -GDEPTH=$DEPTH -GAW=$AW \
+              --top-module tb tb/tb_sram.v rtl/*.v --Mdir build/vl$a -o tbv > /dev/null
+            build/vl$a/tbv +rand=20000 | tee build/vl$a.log
+            grep -q "TB PASS" build/vl$a.log
+            iverilog -g2012 -P tb.DEPTH=$DEPTH -P tb.AW=$AW -P tb.ARCH=$a -o build/rtl$a.vvp tb/tb_sram.v rtl/*.v
+            vvp build/rtl$a.vvp +rand=20000 | tee build/ic$a.log
+            grep -q "TB PASS" build/ic$a.log
+          done
+
+      - name: Flow (synthesis, gate-level check, timing, power)
+        run: python3 scripts/run_flow.py --depth $DEPTH --n $CYCLES --jobs 2
+
+      - name: Tables and plots
+        run: python3 scripts/analyze.py results
+
+      - run: cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            results/
+            build/arch*/stat.txt
+            build/arch*/synth.log
