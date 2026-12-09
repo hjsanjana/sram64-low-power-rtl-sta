@@ -86,7 +86,7 @@ def main():
         area_rows.append(dict(arch=arch, name=ARCH_NAMES[arch], depth=a.depth, area_um2=area,
                               seq_area_um2=seq,
                               cells=sum(counts.values()),
-                              flops=counts.get("sky130_fd_sc_hd__dfxtp_1", 0),
+                              flops=sum(counts.get(f"sky130_fd_sc_hd__{c}_1", 0) for c in ("dfxtp", "edfxtp")),
                               icgs=counts.get("sky130_fd_sc_hd__dlclkp_1", 0),
                               mux4=sum(v for k, v in counts.items() if "mux4" in k)))
         run([sys.executable, os.path.join(ROOT, "scripts", "lib2v.py"), a.lib,

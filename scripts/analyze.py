@@ -131,7 +131,7 @@ for wl in sel:
         for lab, v, c in parts:
             ax.bar(x, v, 0.8, bottom=bottom, color=c, label=lab if (wl == sel[0] and a == archs[0]) else None)
             bottom += v
-        labels.append(f"{wl}\n{a}")
+        labels.append(f"{a}\n{wl}" if a == archs[len(archs) // 2] else f"{a}")
         x += 1
     x += 0.6
 ax.set_xticks([i for i in range(len(labels))] if False else [])
@@ -144,7 +144,7 @@ for wl in sel:
 ax.set_xticks(pos)
 ax.set_xticklabels(labels, fontsize=8)
 ax.set_ylabel("power (mW)")
-ax.set_title("Power split by block (architecture number under each workload)")
+ax.set_title("Power split by block (bars are architectures 0, 1, 2)")
 ax.grid(axis="y", alpha=0.3)
 ax.legend()
 fig.tight_layout()

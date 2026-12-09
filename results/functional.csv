@@ -1,0 +1,4 @@
+arch,name,depth,result,checks
+0,baseline,128,PASS,1403
+1,row-gated,128,PASS,3081
+2,banked,128,PASS,3081
